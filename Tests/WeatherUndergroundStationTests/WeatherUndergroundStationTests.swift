@@ -53,4 +53,27 @@ final class WeatherUndergroundStationTests: XCTestCase {
         XCTAssertEqual(items["apiKey"], "abc")
         XCTAssertEqual(WeatherUndergroundClient.stationPage("ktest1")?.absoluteString, "https://www.wunderground.com/dashboard/pws/ktest1")
     }
+
+    func testAsksYourOwnServerWithoutAStationOrKey() {
+        let client = WeatherUndergroundClient(serverURL: URL(string: "http://weewx.local:8680")!)
+        let url = client.request(stationID: "").url!
+        XCTAssertEqual(url.host, "weewx.local")
+        XCTAssertEqual(url.port, 8680)
+        XCTAssertEqual(url.path, "/v2/pws/observations/current")
+        let names = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map(\.name)
+        XCTAssertEqual(names, ["format", "units", "numericPrecision"])
+    }
+
+    func testSendsYourOwnServerItsKeyWhenThereIsOne() {
+        let client = WeatherUndergroundClient(serverURL: URL(string: "https://weather.example/")!, apiKey: " secret ")
+        let items = URLComponents(url: client.request(stationID: "").url!, resolvingAgainstBaseURL: false)!.queryItems!
+        XCTAssertEqual(items.first { $0.name == "apiKey" }?.value, "secret")
+        XCTAssertEqual(client.request(stationID: "").url?.host, "weather.example")
+    }
+
+    func testWeatherUndergroundIsStillAskedByDefault() {
+        let url = WeatherUndergroundClient(apiKey: "k").request(stationID: "ktest1").url!
+        XCTAssertEqual(url.host, "api.weather.com")
+        XCTAssertTrue(url.query!.contains("stationId=KTEST1"))
+    }
 }

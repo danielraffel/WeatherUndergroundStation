@@ -59,10 +59,30 @@ public enum WeatherUndergroundError: Error, Equatable, LocalizedError {
 public struct WeatherUndergroundClient: Sendable {
     public var apiKey: String
     public var session: URLSession
+    /// A server of your own that answers in the same format, such as weewx
+    /// with the weewx-pwsapi extension; nil for Weather Underground.
+    public var serverURL: URL?
 
     public init(apiKey: String, session: URLSession = .shared) {
         self.apiKey = apiKey
         self.session = session
+    }
+
+    /// Reads from your own server instead of Weather Underground. The key
+    /// may be empty when the server has none; it is never sent anywhere else.
+    public init(serverURL: URL, apiKey: String = "", session: URLSession = .shared) {
+        self.apiKey = apiKey
+        self.session = session
+        self.serverURL = serverURL
+    }
+
+    /// The address asked: the same path on your own server when there is one.
+    public func address(of endpoint: URL) -> URL {
+        guard let serverURL else { return endpoint }
+        // Joined by hand: `appending(path:)` needs a newer system than this package supports.
+        var base = serverURL.absoluteString
+        while base.hasSuffix("/") { base.removeLast() }
+        return URL(string: base + endpoint.path) ?? endpoint
     }
 
     public static let endpoint = URL(string: "https://api.weather.com/v2/pws/observations/current")!
@@ -74,14 +94,16 @@ public struct WeatherUndergroundClient: Sendable {
     }
 
     public func request(stationID: String) -> URLRequest {
-        var parts = URLComponents(url: Self.endpoint, resolvingAgainstBaseURL: false)!
-        parts.queryItems = [
+        var parts = URLComponents(url: address(of: Self.endpoint), resolvingAgainstBaseURL: false)!
+        let items = [
             URLQueryItem(name: "stationId", value: stationID.trimmingCharacters(in: .whitespaces).uppercased()),
             URLQueryItem(name: "format", value: "json"),
             URLQueryItem(name: "units", value: "m"),
             URLQueryItem(name: "numericPrecision", value: "decimal"),
             URLQueryItem(name: "apiKey", value: apiKey.trimmingCharacters(in: .whitespacesAndNewlines)),
         ]
+        // Your own server has one station and may have no key: what is empty is left out.
+        parts.queryItems = items.filter { serverURL == nil || $0.value?.isEmpty == false }
         var request = URLRequest(url: parts.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request

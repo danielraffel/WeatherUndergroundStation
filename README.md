@@ -54,6 +54,19 @@ Errors are `WeatherUndergroundError`:
 | `http(Int)` | Any other status. |
 | `unreadable` | The answer was not what was expected. |
 
+## Your own weewx server
+
+If you run [weewx](https://weewx.com) with the [weewx-pwsapi](https://github.com/skrul/weewx-pwsapi) extension, it answers in the same format from your own network, with no Weather Underground account:
+
+```swift
+let client = WeatherUndergroundClient(serverURL: URL(string: "http://weewx.local:8680")!)
+let reading = try await client.current(stationID: "")
+```
+
+A weewx server has one station, so the station ID is left empty. Pass `apiKey:` only if you set a key on the server. Plain `http` works for an IP address or a `.local` name; for any other host name over `http`, your app needs an App Transport Security exception.
+
+weewx is separate software under the GNU General Public License v3. None of it is included in this package.
+
 ## Things to know
 
 - A key allows about 1,500 requests a day and 30 a minute. Asking every minute or two is plenty: most stations report every few minutes.
